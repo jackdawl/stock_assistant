@@ -1,0 +1,15 @@
+[server]
+# 部署到 Streamlit Community Cloud 后需要监听所有地址；平台通过 PORT 注入端口。
+address = "0.0.0.0"
+port = 8501
+headless = true
+enableCORS = false
+enableXsrfProtection = true
+
+[browser]
+# 第一版本地工具不需要向 Streamlit 发送使用统计。
+gatherUsageStats = false
+
+[client]
+# 隐藏右上角 Deploy 等开发者入口，保持为本机使用的简洁页面。
+toolbarMode = "minimal"

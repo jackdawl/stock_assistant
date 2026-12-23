@@ -1,0 +1,30 @@
+# Local environment and secrets
+.venv/
+.env
+!.env.example
+.streamlit/secrets.toml
+
+# Python caches and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_tmp/
+.pytest_tmp2/
+.tmp_probe/
+.tmp_pytest/
+test_tmpdir_probe/
+.coverage
+htmlcov/
+
+# Local logs and temporary files
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+
+# IDE settings (machine-specific paths)
+.idea/
+
+# v2.5: on-disk cache (public stock-name mapping only; no personal data)
+.cache/
++

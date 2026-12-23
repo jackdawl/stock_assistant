@@ -1,0 +1,171 @@
+# ============================================================
+# 股票信息报告工具 — 配置基线 v1.0
+# 最后更新：2026-12-21
+# 状态：用户已授权开发；应用代码已创建，指标口径保持 v1.0 不变。
+# 说明：
+#   1. 本文件不含密码、Token、Cookie。
+#   2. 第一版使用 AkShare，不需要注册账号或 API Key。
+#   3. 如后续引入需要密钥的服务，另行使用 .env 保存并排除在版本管理之外。
+#   4. 如需改变已确认口径，应先更新需求文档并征得用户确认。
+# ============================================================
+
+[meta]
+document_version = "1.0"
+status = "implemented"
+updated_at = "2026-12-21"
+requirements_document = "docs/requirements.md"
+application_code_started = true
+development_authorized = true
+
+[project]
+name = "stock_assistant"
+language = "zh-CN"
+timezone = "Asia/Shanghai"
+
+[environment]
+# 已在本机核实
+os = "Windows"
+shell = "Windows PowerShell"
+python_executable = 'D:\Tools\IT\Python\Python313\python.exe'
+python_version = "3.13.17"
+pip_version = "26.2.2"        # 系统 Python 自带 pip
+venv_pip_version = "26.3.1"   # 项目 .venv 升级后的 pip
+
+# 默认开发环境约定
+use_venv = true
+venv_path = ".venv"
+dependency_management = "requirements.txt"
+internet_required = true
+browser = "本机现代浏览器（Edge/Chrome）"
+node_required = false # Streamlit 本地页面不需要 Node.js
+
+[ui]
+mode = "local_web_page"
+framework = "streamlit"
+host = "127.0.0.1"
+port = 8501
+lan_access_enabled = false
+auto_start_enabled = false
+
+[data_source]
+provider = "akshare"
+market = "cn_a_share"
+include_beijing_exchange = false
+code_input_format = "six_digit_only"
+scope = "single_stock"
+streaming_realtime = false
+
+[business_model]
+# v2：已启用，但只展示客观业务描述（主营业务、主營构成），不做主观三分类。
+enabled = true
+planned_position = "top"
+objective_description_only = true
+subjective_classification_enabled = false
+source_notes = "使用 stock_zyjs_ths（主营业务/产品类型/经营范围）与 stock_zygc_em（主营构成）。经确认采用选项(b)：只做客观描述，不生成“特别商品/特别服务/大众持续需求”分类。"
+
+[industry]
+# v2 新增：所属行业，使用同花顺行业分类。
+enabled = true
+classification_source = "ths"
+classification_source_note = "同花顺行业分类（90 个行业板块），页面注明分类仅供参考。"
+# 同花顺只提供行业首页前 20 只成分股，大行业无法枚举完整名单。
+candidate_pool = "ths_first_page"
+candidate_pool_page_size = 20
+show_candidate_pool_warning = true
+
+[comparison]
+# v2 新增：行业对比。
+enabled = true
+peer_count = 5
+ranking_basis = "latest_annual_revenue"
+min_valid_companies = 3
+excluded_indicators = ["repurchase", "circulating_a_shares"]
+excluded_indicators_reason = "回购为方案明细不可比；流通股本不属于财务指标。"
+display = "table_and_median_bar_chart"
+chart_baseline = "industry_median"
+
+[review]
+# v2 新增：大模型点评。API Key 只放 .env，绝不写入本文件。
+enabled = true
+provider = "deepseek"
+default_model = "deepseek-flash"
+fallback_provider = "qwen"
+output_format = "plain_paragraphs"
+auto_trigger_on_query = true
+manual_button = true
+numeric_verification = true
+disclaimer_suffix = "本点评仅对数据做客观描述，不构成投资建议。"
+
+[history]
+years = 10
+shorter_history_policy = "show_all_available"
+period_type = "annual_fiscal_year"
+period_notes = "取最近 10 个已披露的完整会计年度，不展示季度；当前年度年报未披露时不使用未审计的替代值。"
+
+[report]
+surface = "web_page"
+language = "zh-CN"
+currency = "CNY"
+history_years = 10
+trend_chart = "bar"
+trend_chart_excluded_indicators = ["股票回购"]
+repurchase_display = "plan_table"
+show_all_listed_indicators = true
+extra_comparison_or_scoring = false
+export_enabled = false
+annual_data_table = "expandable"
+financial_company_policy = "allow_show_not_applicable"
+show_data_source = true
+show_data_timestamp = true
+show_disclaimer = true
+disclaimer = "数据仅供参考，不构成投资建议。"
+
+# 展示格式（已确认默认口径）
+amount_display_unit = "yi_yuan"      # 亿元
+ratio_display_unit = "percent"       # %
+eps_display_unit = "yuan_per_share"  # 元/股
+share_display_unit = "yi_gu"         # 亿股
+display_decimals = 2
+
+[metrics]
+# 已确认口径
+net_profit_basis = "attributable_to_parent"                 # 归母净利润
+basic_eps_basis = "accounting_standard_reported"            # 年报披露的基本每股收益
+cash_and_equivalents_source = "cash_flow_statement_ending_balance"
+research_and_development_source = "income_statement_rd_expense"
+repurchase_basis = "plan_level_details"                     # 方案明细，不做年度加总
+shares_outstanding_label = "流通股本"
+
+shares_outstanding_scope = "a_share_float_only"             # 只计 A 股流通股本
+shares_outstanding_timing = "year_end"
+net_profit_growth_negative_base = "absolute_value"          # 上期为负时，以绝对值作分母
+net_profit_growth_zero_prior = "not_applicable"
+capex_definition = "cash_paid_for_fixed_intangible_and_other_long_term_assets"
+capex_deduct_disposal_proceeds = false
+fixed_assets_scope = "fixed_assets_only"                    # 不含在建工程、使用权资产、投资性房地产
+short_term_loan_source = "short_term_borrowings"
+long_term_loan_source = "long_term_borrowings_only"        # 不含应付债券、一年内到期部分
+
+[accounts]
+required_accounts = []
+api_key_required = false
+notes = "当前已确认方案只需要可访问互联网的本机环境，不需要登录、券商账号、交易账号或数据平台账号。商业模式分类已延后；如后续引入模型或搜索服务，再单独确认账号。"
+
+[network]
+proxy_required = false
+request_timeout_seconds = 15
+retry_count = 2
+
+[storage]
+database = "none"
+query_history_enabled = false
+# v2.5: 仅全市场股票名称列表写入磁盘缓存（公开数据，无个人信息）。
+persistent_cache_enabled = true
+persistent_cache_path = ".cache/stock_catalog.json"
+persistent_cache_ttl_hours = 24
+persistent_cache_scope = "stock_name_catalog_only"
+in_process_cache = "enabled_ttl" # 仅进程内短期缓存；刷新按钮可清除
+
+[secrets]
+config_contains_secrets = false
+optional_future_env_vars = [] # 如未来新增需要密钥的服务，再登记环境变量名称
