@@ -7,7 +7,7 @@ import os
 
 import streamlit as st
 
-from stock_assistant import access
+from stock_assistant import access, tools
 from stock_assistant.charts import build_comparison_chart, build_indicator_chart
 from stock_assistant.codes import InvalidStockCodeError
 from stock_assistant.comparison import build_comparison_frame
@@ -102,7 +102,8 @@ def _ensure_catalog_fresh() -> None:
 
     try:
         service, _settings = get_service()
-        disk_cache.refresh_if_needed(service.refresh_catalog_cache)
+        with st.spinner("正在加载，请稍候……"):
+            disk_cache.refresh_if_needed(service.refresh_catalog_cache)
     except Exception:
         logger.warning("Catalog refresh failed; continuing with the existing cache")
 
@@ -148,6 +149,68 @@ def _check_access() -> bool:
     return False
 
 
+def _open_tool(tool: str) -> None:
+    """Select a tool (runs as a button on_click callback)."""
+
+    st.session_state["active_tool"] = tool
+    if tool == "position":
+        st.session_state["pos_result"] = None
+        st.session_state["pos_error"] = None
+    else:
+        st.session_state["trail_result"] = None
+        st.session_state["trail_error"] = None
+        st.session_state["retrace_result"] = None
+        st.session_state["retrace_error"] = None
+
+
+def _render_sidebar_menu() -> str:
+    """左侧菜单：报告查询 / 交易辅助工具。返回当前选中的菜单项。"""
+
+    with st.sidebar:
+        st.markdown("### 功能菜单")
+        menu = st.radio(
+            "功能",
+            ["报告查询", "交易辅助工具"],
+            key="menu_choice",
+            label_visibility="collapsed",
+        )
+    return menu
+
+
+def _render_tools_page() -> None:
+    """交易辅助工具页面：两个工具按钮，点击后弹出对应计算弹窗。"""
+
+    st.title("交易辅助工具")
+    st.caption("选择要使用的工具")
+
+    col_pos, col_trail = st.columns(2)
+    with col_pos:
+        st.button(
+            "仓位计算",
+            width="stretch",
+            key="tool_position_button",
+            on_click=_open_tool,
+            args=("position",),
+        )
+    with col_trail:
+        st.button(
+            "移动止盈",
+            width="stretch",
+            key="tool_trailing_button",
+            on_click=_open_tool,
+            args=("trailing",),
+        )
+
+    # Keep the dialog open across reruns triggered from inside it (each
+    # calculation calls st.rerun()); the dialog's own X / ESC clears it via
+    # on_dismiss. Calling the dialog from a click sets active_tool first.
+    active = st.session_state.get("active_tool")
+    if active == "position":
+        _position_dialog()
+    elif active == "trailing":
+        _trailing_dialog()
+
+
 def _review_quota_exhausted() -> bool:
     """Whether the current session has used up today's AI review quota."""
 
@@ -169,7 +232,7 @@ def main() -> None:
         page_title=TITLE,
         page_icon="📊",
         layout="wide",
-        initial_sidebar_state="collapsed",
+        initial_sidebar_state="auto",
     )
     st.markdown(
         """
@@ -199,6 +262,11 @@ def main() -> None:
     _initialize_state()
 
     if not _check_access():
+        return
+
+    menu = _render_sidebar_menu()
+    if menu == "交易辅助工具":
+        _render_tools_page()
         return
 
     st.title(TITLE)
@@ -818,6 +886,181 @@ def _render_footer(report: StockReport, settings: Settings) -> None:
             "财务数据为年度报表口径，不展示季度数据。"
         )
     st.caption(f"免责声明：{settings.disclaimer}")
+
+
+# ----------------------------------------------------------------------
+# 交易辅助工具（v2.7）：仓位计算 / 移动止盈，弹窗形式
+# ----------------------------------------------------------------------
+def _fmt_price(value: float) -> str:
+    return f"{value:,.6f}".rstrip("0").rstrip(".")
+
+
+def _fmt_money(value: float) -> str:
+    return f"{value:,.2f}"
+
+
+def _clear_tool_flag() -> None:
+    st.session_state.pop("active_tool", None)
+
+
+@st.dialog("仓位计算", width="medium", on_dismiss=_clear_tool_flag)
+def _position_dialog() -> None:
+    st.caption("根据「单笔可承受亏损」反推应开仓位数")
+    open_price = st.number_input("开仓价", value=None, step=None, format="%g",
+                                 placeholder="例如 100", key="pos_open")
+    stop_price = st.number_input("止损价", value=None, step=None, format="%g",
+                                 placeholder="例如 95", key="pos_stop")
+    col_step, col_amount = st.columns(2)
+    with col_step:
+        unit_step = st.number_input(
+            "单位变动（最小变动/1个点）", value=1.0, min_value=0.0,
+            step=None, format="%g", key="pos_step",
+        )
+    with col_amount:
+        unit_amount = st.number_input(
+            "单位金额（每变动1单位的价值）", value=10.0, min_value=0.0,
+            step=None, format="%g", key="pos_amount",
+        )
+    risk_amount = st.number_input("单笔亏损额（可承受最大亏损）", value=None,
+                                  step=None, format="%g",
+                                  placeholder="例如 1000", key="pos_risk")
+    floor_result = st.checkbox("仓位向下取整为整数（整数手/张）", value=True,
+                               key="pos_floor")
+
+    if st.button("计算", type="primary", width="stretch", key="pos_calc"):
+        try:
+            result = tools.compute(
+                {
+                    "open_price": open_price,
+                    "stop_price": stop_price,
+                    "unit_step": unit_step,
+                    "unit_amount": unit_amount,
+                    "risk_amount": risk_amount,
+                    "floor_result": floor_result,
+                }
+            )
+        except ValueError as exc:
+            st.session_state["pos_result"] = None
+            st.session_state["pos_error"] = str(exc)
+        else:
+            st.session_state["pos_result"] = result
+            st.session_state["pos_error"] = None
+        st.rerun()
+
+    error = st.session_state.get("pos_error")
+    result = st.session_state.get("pos_result")
+    if error:
+        st.error(error)
+    elif result:
+        st.divider()
+        st.metric("止损距离（变动单位数）", f"{result['stop_points']:g}")
+        st.metric("每手风险金额", _fmt_money(result["risk_per_unit"]))
+        st.metric("精确仓位", f"{result['raw_position']:g}")
+        st.metric("建议仓位", f"{result['position']} {result['unit']}")
+        if result["warning"]:
+            st.warning(result["warning"])
+
+
+@st.dialog("移动止盈", width="medium", on_dismiss=_clear_tool_flag)
+def _trailing_dialog() -> None:
+    st.caption("由止损风险反推平保价、5 倍追踪价与收割回撤位")
+    direction = st.radio(
+        "方向", ["做多", "做空"], horizontal=True, key="trail_direction",
+        index=0,
+    )
+    col_open, col_stop = st.columns(2)
+    with col_open:
+        open_price = st.number_input("开仓价", value=None, format="%g",
+                                     placeholder="例如 100", key="trail_open")
+    with col_stop:
+        stop_price = st.number_input("止损价", value=None, format="%g",
+                                     placeholder="例如 95", key="trail_stop")
+    position = st.number_input("仓位（手 / 张）", value=None, format="%g",
+                               placeholder="例如 3", key="trail_position")
+    col_step, col_amount = st.columns(2)
+    with col_step:
+        unit_step = st.number_input("单位变动（最小变动/1个点）", value=1.0,
+                                    min_value=0.0, format="%g",
+                                    key="trail_step")
+    with col_amount:
+        unit_amount = st.number_input("单位金额（每变动1单位的价值）", value=10.0,
+                                      min_value=0.0, format="%g",
+                                      key="trail_amount")
+
+    if st.button("计算", type="primary", width="stretch", key="trail_calc"):
+        try:
+            result = tools.compute_targets(
+                {
+                    "direction": "long" if direction == "做多" else "short",
+                    "open_price": open_price,
+                    "stop_price": stop_price,
+                    "position": position,
+                    "unit_step": unit_step,
+                    "unit_amount": unit_amount,
+                }
+            )
+        except ValueError as exc:
+            st.session_state["trail_result"] = None
+            st.session_state["trail_error"] = str(exc)
+        else:
+            st.session_state["trail_result"] = result
+            st.session_state["trail_error"] = None
+        st.rerun()
+
+    error = st.session_state.get("trail_error")
+    result = st.session_state.get("trail_result")
+    if error:
+        st.error(error)
+    elif result:
+        st.divider()
+        st.metric("止损距离（变动单位数）", _fmt_price(result["stop_points"]))
+        st.metric("每手风险金额", _fmt_money(result["risk_per_unit"]))
+        st.metric("触发止损的风险金额", _fmt_money(result["risk_amount"]))
+        col_be, col_trail = st.columns(2)
+        with col_be:
+            st.metric("平保价（1R）", _fmt_price(result["breakeven_price"]))
+            st.caption(f"盈利 ≈ {_fmt_money(result['breakeven_profit'])}")
+        with col_trail:
+            st.metric("追踪价（5R）", _fmt_price(result["trail_price"]))
+            st.caption(f"盈利 ≈ {_fmt_money(result['trail_profit'])}")
+        st.divider()
+        st.caption(f"当前区间：{_fmt_price(result['breakeven_price'])} → "
+                   f"{_fmt_price(result['trail_price'])}")
+
+    st.divider()
+    st.markdown("**收割回撤**")
+    harvest_price = st.number_input(
+        "收割价（选填，用于测算回撤位）", value=None, format="%g",
+        placeholder="例如 120", key="trail_harvest",
+    )
+    if st.button("算回撤 36%", width="stretch", key="trail_retrace"):
+        try:
+            retrace = tools.compute_retrace(
+                {
+                    "direction": "long" if direction == "做多" else "short",
+                    "open_price": open_price,
+                    "harvest_price": harvest_price,
+                }
+            )
+        except ValueError as exc:
+            st.session_state["retrace_result"] = None
+            st.session_state["retrace_error"] = str(exc)
+        else:
+            st.session_state["retrace_result"] = retrace
+            st.session_state["retrace_error"] = None
+        st.rerun()
+
+    retrace_error = st.session_state.get("retrace_error")
+    retrace = st.session_state.get("retrace_result")
+    if retrace_error:
+        st.error(retrace_error)
+    elif retrace:
+        st.metric("回撤 36% 对应价位", _fmt_price(retrace["retrace_price"]))
+        st.caption(
+            f"区间（开仓价 → 收割价）：{_fmt_price(retrace['open_price'])} → "
+            f"{_fmt_price(retrace['harvest_price'])}；"
+            f"回撤幅度（价格）：{_fmt_price(retrace['retrace_move'])}"
+        )
 
 
 if __name__ == "__main__":

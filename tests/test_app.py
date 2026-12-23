@@ -434,3 +434,77 @@ def test_footer_is_rendered_only_on_the_final_stage():
     assert any("所属行业" in text for text in staged_captions)
     assert not any("数据来源" in text for text in staged_captions)
     assert not any("免责声明" in text for text in staged_captions)
+
+
+def _goto_tools_menu(app):
+    """Switch the sidebar menu to 交易辅助工具."""
+
+    app.sidebar.radio[0].set_value("交易辅助工具").run()
+    return app
+
+
+def test_tools_entry_lists_position_and_trailing_profit():
+    """v2.8: 左侧菜单的交易辅助工具页提供两个工具按钮。"""
+
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    # Menu defaults to 报告查询; sidebar lists both entries.
+    assert [option for option in app.sidebar.radio[0].options] == [
+        "报告查询",
+        "交易辅助工具",
+    ]
+    _goto_tools_menu(app)
+
+    labels = [button.label for button in app.button]
+    assert "仓位计算" in labels
+    assert "移动止盈" in labels
+    assert not app.exception
+
+
+def test_position_tool_dialog_computes_in_a_modal():
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    _goto_tools_menu(app)
+    _button(app, "仓位计算").click().run()
+    assert not app.exception
+
+    app.number_input[0].set_value(100.0)
+    app.number_input[1].set_value(95.0)
+    app.number_input[4].set_value(1000.0)
+    _button(app, "计算").click().run()
+
+    assert not app.exception
+    metrics = {metric.label: metric.value for metric in app.metric}
+    assert metrics["止损距离（变动单位数）"] == "5"
+    assert metrics["每手风险金额"] == "50.00"
+    assert metrics["建议仓位"] == "20 手"
+
+
+def test_trailing_profit_dialog_computes_targets_and_retrace():
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    _goto_tools_menu(app)
+    _button(app, "移动止盈").click().run()
+    assert not app.exception
+
+    app.number_input[0].set_value(100.0)
+    app.number_input[1].set_value(95.0)
+    app.number_input[2].set_value(3.0)
+    _button(app, "计算").click().run()
+    metrics = {metric.label: metric.value for metric in app.metric}
+    assert metrics["平保价（1R）"] == "105"
+    assert metrics["追踪价（5R）"] == "125"
+
+    app.number_input[5].set_value(120.0)
+    _button(app, "算回撤 36%").click().run()
+    retrace = app.session_state.get("retrace_result")
+    assert retrace is not None
+    assert retrace["retrace_price"] == 112.8
+
+
+def test_position_tool_dialog_reports_invalid_input():
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    _goto_tools_menu(app)
+    _button(app, "仓位计算").click().run()
+    # Leave inputs empty and run: the validation message must appear.
+    _button(app, "计算").click().run()
+
+    assert not app.exception
+    assert any("请填写" in error.value for error in app.error)
