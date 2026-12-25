@@ -472,10 +472,12 @@ def test_position_tool_dialog_computes_in_a_modal():
     _button(app, "计算").click().run()
 
     assert not app.exception
-    metrics = {metric.label: metric.value for metric in app.metric}
-    assert metrics["止损距离（变动单位数）"] == "5"
-    assert metrics["每手风险金额"] == "50.00"
-    assert metrics["建议仓位"] == "20 手"
+    result = app.session_state.get("pos_result")
+    assert result is not None
+    assert result["stop_points"] == 5
+    assert result["risk_per_unit"] == 50.0
+    assert result["position"] == 20
+    assert result["unit"] == "手"
 
 
 def test_trailing_profit_dialog_computes_targets_and_retrace():
@@ -488,9 +490,11 @@ def test_trailing_profit_dialog_computes_targets_and_retrace():
     app.number_input[1].set_value(95.0)
     app.number_input[2].set_value(3.0)
     _button(app, "计算").click().run()
-    metrics = {metric.label: metric.value for metric in app.metric}
-    assert metrics["平保价（1R）"] == "105"
-    assert metrics["追踪价（5R）"] == "125"
+    result = app.session_state.get("trail_result")
+    assert result is not None
+    assert result["breakeven_price"] == 105
+    assert result["short_term_price"] == 115
+    assert result["trail_price"] == 125
 
     app.number_input[5].set_value(120.0)
     _button(app, "算回撤 36%").click().run()

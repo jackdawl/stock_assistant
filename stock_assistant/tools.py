@@ -18,6 +18,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+#: 短线止盈价 = 3 倍风险（3R）
+SHORT_TRAIL_R = 3
 #: 追踪价 = 5 倍风险（5R）对应的价位
 TRAIL_R = 5
 #: 收割价区间回撤比例
@@ -90,12 +92,13 @@ def compute(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def compute_targets(data: dict[str, Any]) -> dict[str, Any]:
-    """风控价位：由止损风险反推平保价（1R）与追踪价（5R）。
+    """风控价位：由止损风险反推平保价（1R）、短线止盈价（3R）与追踪价（5R）。
 
     设 r = 开仓价 - 止损价（做多为正、做空为负），则：
-      平保价 = 开仓价 + 1*r   （朝盈利方向走 1 倍止损距离后恰好保本）
-      追踪价 = 开仓价 + 5*r   （朝盈利方向走 5 倍止损距离，即 5 倍风险金额的盈利）
-    两式对多空通用，方向仅用于校验止损价所在侧是否正确。
+      平保价 = 开仓价 + 1*r
+      短线止盈价 = 开仓价 + 3*r
+      追踪价 = 开仓价 + 5*r
+    三式对多空通用，方向仅用于校验止损价所在侧是否正确。
     """
 
     direction = _direction_of(data)
@@ -124,6 +127,7 @@ def compute_targets(data: dict[str, Any]) -> dict[str, Any]:
     risk_amount = risk_per_unit * position        # 触损时的总亏损
 
     breakeven_price = open_price + r_distance
+    short_term_price = open_price + SHORT_TRAIL_R * r_distance
     trail_price = open_price + TRAIL_R * r_distance
 
     return {
@@ -134,6 +138,8 @@ def compute_targets(data: dict[str, Any]) -> dict[str, Any]:
         "risk_amount": round(risk_amount, 4),
         "breakeven_price": round(breakeven_price, 6),
         "breakeven_profit": round(risk_amount, 4),
+        "short_term_price": round(short_term_price, 6),
+        "short_term_profit": round(risk_amount * SHORT_TRAIL_R, 4),
         "trail_price": round(trail_price, 6),
         "trail_profit": round(risk_amount * TRAIL_R, 4),
         "unit": "手",

@@ -180,11 +180,16 @@ def _render_sidebar_menu() -> str:
 def _render_tools_page() -> None:
     """交易辅助工具页面：两个工具按钮，点击后弹出对应计算弹窗。"""
 
-    st.title("交易辅助工具")
-    st.caption("选择要使用的工具")
+    st.markdown(
+        '<h1 style="font-size:20px;margin:0 0 14px;color:#1f2937;'
+        'font-family:-apple-system,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;">'
+        '交易辅助工具</h1>',
+        unsafe_allow_html=True,
+    )
 
     col_pos, col_trail = st.columns(2)
     with col_pos:
+        st.markdown('<div class="tool-entry-btn">', unsafe_allow_html=True)
         st.button(
             "仓位计算",
             width="stretch",
@@ -192,7 +197,9 @@ def _render_tools_page() -> None:
             on_click=_open_tool,
             args=("position",),
         )
+        st.markdown('</div>', unsafe_allow_html=True)
     with col_trail:
+        st.markdown('<div class="tool-entry-btn">', unsafe_allow_html=True)
         st.button(
             "移动止盈",
             width="stretch",
@@ -200,6 +207,7 @@ def _render_tools_page() -> None:
             on_click=_open_tool,
             args=("trailing",),
         )
+        st.markdown('</div>', unsafe_allow_html=True)
 
     # Keep the dialog open across reruns triggered from inside it (each
     # calculation calls st.rerun()); the dialog's own X / ESC clears it via
@@ -247,6 +255,160 @@ def main() -> None:
             margin-top: 0.6rem; padding: 0.75rem 0.9rem;
             border-left: 4px solid #4C78A8; background: rgba(76,120,168,0.08);
             border-radius: 4px;
+        }
+
+        /* ---- 交易辅助工具 position_cal 风格 ---- */
+        :root {
+            --tool-bg: #f5f7fa;
+            --tool-card: #ffffff;
+            --tool-line: #e3e8ef;
+            --tool-text: #1f2937;
+            --tool-muted: #6b7280;
+            --tool-pri: #2563eb;
+        }
+
+        /* 覆盖 Streamlit 对话框外观 */
+        div[data-testid="stDialog"] > div:first-child {
+            background: var(--tool-card) !important;
+            border: 1px solid var(--tool-line) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 4px 16px rgba(0,0,0,.05) !important;
+        }
+        div[data-testid="stDialog"] [data-testid="stDialogHeader"] {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--tool-text);
+        }
+
+        /* 输入框 */
+        div[data-testid="stDialog"] input[type="number"],
+        div[data-testid="stDialog"] input[type="text"] {
+            border: 1px solid var(--tool-line) !important;
+            border-radius: 8px !important;
+            padding: 10px 12px !important;
+            font-size: 15px !important;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif !important;
+            outline: none !important;
+        }
+        div[data-testid="stDialog"] input[type="number"]:focus,
+        div[data-testid="stDialog"] input[type="text"]:focus {
+            border-color: var(--tool-pri) !important;
+            box-shadow: 0 0 0 3px rgba(37,99,235,.15) !important;
+        }
+
+        /* radio 方向切换 → 分段按钮风格 */
+        div[data-testid="stDialog"] [data-testid="stHorizontalRadio"] {
+            gap: 6px;
+            background: #f1f5f9;
+            border-radius: 9px;
+            padding: 4px;
+        }
+        div[data-testid="stDialog"] [data-testid="stHorizontalRadio"] label {
+            flex: 1;
+            margin: 0;
+            cursor: pointer;
+            position: relative;
+        }
+        div[data-testid="stDialog"] [data-testid="stHorizontalRadio"] label input {
+            display: none !important;
+        }
+        div[data-testid="stDialog"] [data-testid="stHorizontalRadio"] label div {
+            display: block;
+            text-align: center;
+            padding: 8px 0;
+            font-size: 14px;
+            border-radius: 6px;
+            color: var(--tool-muted);
+            font-weight: 400;
+        }
+        div[data-testid="stDialog"]
+          [data-testid="stHorizontalRadio"]
+          label:has(input:checked)
+          div {
+            background: #fff;
+            color: var(--tool-pri);
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08);
+        }
+
+        /* 按钮 */
+        div[data-testid="stDialog"] button[kind="primary"] {
+            background: var(--tool-pri) !important;
+            border: none !important;
+            border-radius: 8px !important;
+            color: #fff !important;
+            font-size: 16px !important;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif !important;
+        }
+        div[data-testid="stDialog"] button[kind="primary"]:hover {
+            background: #1d4ed8 !important;
+        }
+
+        /* checkbox */
+        div[data-testid="stDialog"] [data-testid="stCheckbox"] {
+            font-size: 14px;
+        }
+
+        /* ---- 工具结果 HTML 组件 ---- */
+        .tool-result { margin-top: 20px; border-top: 1px dashed var(--tool-line); padding-top: 16px; }
+        .tool-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+        .tool-line span:first-child { color: var(--tool-muted); }
+        .tool-line b { color: var(--tool-text); }
+        .tool-big {
+            margin-top: 12px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 14px;
+            text-align: center;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+        .tool-big .v { font-size: 28px; font-weight: 700; color: var(--tool-pri); }
+        .tool-big .l { font-size: 13px; color: var(--tool-muted); }
+        .tool-big.risk { background: #fef2f2; border-color: #fecaca; }
+        .tool-big.risk .v { color: #dc2626; }
+        .tool-big.gain { background: #ecfdf5; border-color: #a7f3d0; }
+        .tool-big.gain .v { color: #047857; }
+        .tool-tiles {
+            display: flex; gap: 10px; margin-top: 10px;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+        .tool-tile {
+            flex: 1;
+            border: 1px solid var(--tool-line);
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            background: #fafbfc;
+        }
+        .tool-tile .l { font-size: 12px; color: var(--tool-muted); }
+        .tool-tile .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+        .tool-tile .s { font-size: 12px; color: var(--tool-muted); margin-top: 3px; }
+        .tool-tile.be .v { color: var(--tool-pri); }
+        .tool-tile.short .v { color: #d97706; }
+        .tool-tile.trail .v { color: #047857; }
+        .tool-warn {
+            margin-top: 12px; font-size: 14px; color: #b45309;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+
+        /* 工具页入口按钮 */
+        .tool-entry-btn button {
+            width: 100%;
+            padding: 14px 0 !important;
+            font-size: 16px !important;
+            font-weight: 600 !important;
+            border-radius: 8px !important;
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif !important;
+            border: 1px solid var(--tool-line) !important;
+            background: var(--tool-card) !important;
+            color: var(--tool-muted) !important;
+            transition: all 0.15s;
+        }
+        .tool-entry-btn button:hover {
+            color: var(--tool-pri) !important;
+            border-color: var(--tool-pri) !important;
+            background: #eff6ff !important;
         }
         </style>
         """,
@@ -952,18 +1114,25 @@ def _position_dialog() -> None:
     if error:
         st.error(error)
     elif result:
-        st.divider()
-        st.metric("止损距离（变动单位数）", f"{result['stop_points']:g}")
-        st.metric("每手风险金额", _fmt_money(result["risk_per_unit"]))
-        st.metric("精确仓位", f"{result['raw_position']:g}")
-        st.metric("建议仓位", f"{result['position']} {result['unit']}")
+        pos_html = f"""
+        <div class="tool-result">
+          <div class="tool-line"><span>止损距离（变动单位数）</span><b>{result['stop_points']:g}</b></div>
+          <div class="tool-line"><span>每手风险金额</span><b>{_fmt_money(result['risk_per_unit'])}</b></div>
+          <div class="tool-line"><span>精确仓位</span><b>{result['raw_position']:g}</b></div>
+          <div class="tool-big">
+            <div class="l">建议仓位</div>
+            <div class="v">{result['position']} {result['unit']}</div>
+          </div>
+        """
         if result["warning"]:
-            st.warning(result["warning"])
+            pos_html += f'<div class="tool-warn">{result["warning"]}</div>'
+        pos_html += "</div>"
+        st.markdown(pos_html, unsafe_allow_html=True)
 
 
 @st.dialog("移动止盈", width="medium", on_dismiss=_clear_tool_flag)
 def _trailing_dialog() -> None:
-    st.caption("由止损风险反推平保价、5 倍追踪价与收割回撤位")
+    st.caption("由止损风险反推平保价（1R）、短线止盈价（3R）与追踪价（5R）")
     direction = st.radio(
         "方向", ["做多", "做空"], horizontal=True, key="trail_direction",
         index=0,
@@ -1012,25 +1181,44 @@ def _trailing_dialog() -> None:
     if error:
         st.error(error)
     elif result:
-        st.divider()
-        st.metric("止损距离（变动单位数）", _fmt_price(result["stop_points"]))
-        st.metric("每手风险金额", _fmt_money(result["risk_per_unit"]))
-        st.metric("触发止损的风险金额", _fmt_money(result["risk_amount"]))
-        col_be, col_trail = st.columns(2)
-        with col_be:
-            st.metric("平保价（1R）", _fmt_price(result["breakeven_price"]))
-            st.caption(f"盈利 ≈ {_fmt_money(result['breakeven_profit'])}")
-        with col_trail:
-            st.metric("追踪价（5R）", _fmt_price(result["trail_price"]))
-            st.caption(f"盈利 ≈ {_fmt_money(result['trail_profit'])}")
-        st.divider()
-        st.caption(f"当前区间：{_fmt_price(result['breakeven_price'])} → "
-                   f"{_fmt_price(result['trail_price'])}")
+        trail_html = f"""
+        <div class="tool-result">
+          <div class="tool-line"><span>止损距离（变动单位数）</span><b>{_fmt_price(result['stop_points'])}</b></div>
+          <div class="tool-line"><span>每手风险金额</span><b>{_fmt_money(result['risk_per_unit'])}</b></div>
+          <div class="tool-big risk">
+            <div class="l">触发止损的风险金额</div>
+            <div class="v">{_fmt_money(result['risk_amount'])}</div>
+          </div>
+          <div class="tool-tiles">
+            <div class="tool-tile be">
+              <div class="l">平保价（1R）</div>
+              <div class="v">{_fmt_price(result['breakeven_price'])}</div>
+              <div class="s">盈利 ≈ {_fmt_money(result['breakeven_profit'])}</div>
+            </div>
+            <div class="tool-tile short">
+              <div class="l">短线止盈价（3R）</div>
+              <div class="v">{_fmt_price(result['short_term_price'])}</div>
+              <div class="s">盈利 ≈ {_fmt_money(result['short_term_profit'])}</div>
+            </div>
+            <div class="tool-tile trail">
+              <div class="l">追踪价（5R）</div>
+              <div class="v">{_fmt_price(result['trail_price'])}</div>
+              <div class="s">盈利 ≈ {_fmt_money(result['trail_profit'])}</div>
+            </div>
+          </div>
+          <div class="tool-line" style="margin-top:12px;">
+            <span>当前区间</span><b>{_fmt_price(result['breakeven_price'])} → {_fmt_price(result['short_term_price'])} → {_fmt_price(result['trail_price'])}</b>
+          </div>
+        </div>
+        """
+        st.markdown(trail_html, unsafe_allow_html=True)
 
-    st.divider()
-    st.markdown("**收割回撤**")
+    st.markdown(
+        '<div style="margin-top:22px;padding-top:18px;border-top:1px dashed var(--tool-line, #e3e8ef);">',
+        unsafe_allow_html=True,
+    )
     harvest_price = st.number_input(
-        "收割价（选填，用于测算回撤位）", value=None, format="%g",
+        "趋势收割价（选填，用于测算回撤位）", value=None, format="%g",
         placeholder="例如 120", key="trail_harvest",
     )
     if st.button("算回撤 36%", width="stretch", key="trail_retrace"):
@@ -1055,12 +1243,18 @@ def _trailing_dialog() -> None:
     if retrace_error:
         st.error(retrace_error)
     elif retrace:
-        st.metric("回撤 36% 对应价位", _fmt_price(retrace["retrace_price"]))
-        st.caption(
-            f"区间（开仓价 → 收割价）：{_fmt_price(retrace['open_price'])} → "
-            f"{_fmt_price(retrace['harvest_price'])}；"
-            f"回撤幅度（价格）：{_fmt_price(retrace['retrace_move'])}"
-        )
+        retrace_html = f"""
+        <div class="tool-result">
+          <div class="tool-big gain">
+            <div class="l">回撤 36% 对应价位</div>
+            <div class="v">{_fmt_price(retrace['retrace_price'])}</div>
+          </div>
+          <div class="tool-line"><span>区间（开仓价 → 趋势收割价）</span><b>{_fmt_price(retrace['open_price'])} → {_fmt_price(retrace['harvest_price'])}</b></div>
+          <div class="tool-line"><span>回撤幅度（价格）</span><b>{_fmt_price(retrace['retrace_move'])}</b></div>
+        </div>
+        """
+        st.markdown(retrace_html, unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)  # 关闭趋势收割 box
 
 
 if __name__ == "__main__":
