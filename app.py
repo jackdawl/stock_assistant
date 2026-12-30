@@ -132,6 +132,15 @@ def _check_access() -> bool:
     if not config.gate_enabled:
         return True
 
+    # ── persistent auth token in URL query params (5-hour expiry) ──
+    token = st.query_params.get(access.AUTH_COOKIE)
+    if token:
+        key = access._derive_hmac_key(config)
+        role = access.verify_auth_token(token, key)
+        if role is not None:
+            st.session_state["access_role"] = role
+            st.rerun()
+
     st.subheader("访问验证", anchor=False)
     st.caption("请输入访问密码后进入报告工具。")
     with st.container(border=True):
@@ -145,6 +154,9 @@ def _check_access() -> bool:
             st.error("密码不正确，请重试。")
             return False
         st.session_state["access_role"] = matched
+        key = access._derive_hmac_key(config)
+        token = access.generate_auth_token(matched, key)
+        st.query_params[access.AUTH_COOKIE] = token
         st.rerun()
     return False
 
@@ -888,7 +900,6 @@ def _render_review_section(report: StockReport, settings: Settings) -> None:
             config = resolve_config(settings.llm_provider)
             st.info(
                 "尚未生成点评。可以点击上方按钮生成，或在查询时勾选“AI 点评”自动生成。"
-                f"（当前模型：{config.provider} / {config.model}）"
             )
             return
 

@@ -18,10 +18,14 @@ cannot both take the last slot.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import os
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -111,6 +115,60 @@ def _same(a: str, b: str) -> bool:
     import hmac
 
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
+# ----------------------------------------------------------------------
+# Persistent auth token (cookie-based, 5-hour expiry)
+# ----------------------------------------------------------------------
+#: Auth cookie name stored in the browser.
+AUTH_COOKIE = "stock_auth_token"
+
+#: Cookie lifetime in seconds (5 hours).
+AUTH_COOKIE_MAX_AGE = 5 * 3600
+
+_TOKEN_SEP = "."
+_TOKEN_PREFIX = "v1"
+
+
+def _derive_hmac_key(config: AccessConfig) -> bytes:
+    """Derive a stable HMAC key from the configured passwords.
+
+    The key is derived from both passwords so it changes only when the
+    passwords change.  When no passwords are configured the gate is
+    disabled anyway, so the key is never used.
+    """
+    material = f"{config.main_password}|{config.share_password}"
+    return hashlib.sha256(material.encode("utf-8")).digest()
+
+
+def generate_auth_token(role: str, key: bytes) -> str:
+    """Return a signed auth token for *role*."""
+    expires_at = int(time.time()) + AUTH_COOKIE_MAX_AGE
+    payload = f"{_TOKEN_PREFIX}{_TOKEN_SEP}{role}{_TOKEN_SEP}{expires_at}"
+    sig = hmac.new(key, payload.encode("utf-8"), "sha256").hexdigest()
+    return f"{payload}{_TOKEN_SEP}{sig}"
+
+
+def verify_auth_token(token: str, key: bytes) -> str | None:
+    """Return the role if *token* is valid and not expired, else ``None``."""
+    if not token or _TOKEN_SEP not in token:
+        return None
+    try:
+        prefix, role, expires_str, sig = token.rsplit(_TOKEN_SEP, 3)
+    except ValueError:
+        return None
+    if prefix != _TOKEN_PREFIX:
+        return None
+    payload = f"{prefix}{_TOKEN_SEP}{role}{_TOKEN_SEP}{expires_str}"
+    expected_sig = hmac.new(key, payload.encode("utf-8"), "sha256").hexdigest()
+    if not hmac.compare_digest(expected_sig.encode("utf-8"), sig.encode("utf-8")):
+        return None
+    try:
+        if int(expires_str) < int(time.time()):
+            return None
+    except (ValueError, TypeError):
+        return None
+    return role
 
 
 # ----------------------------------------------------------------------
